@@ -70,11 +70,17 @@ class LuzViewModel : ViewModel() {
                     val horaFormateada = String.format("%02d:00", horaInt)
                     val precioEnKwh = dto.precioMwh / 1000.0
 
+                    val preciosOrdenados = valoresCrudos.map { it.precioMwh / 1000.0 }.sorted()
+                    // Cogemos el tercer precio más barato como límite (ej: si son 0.10, 0.11, 0.12 -> el límite es 0.12)
+                    val precioCorteTop3 = preciosOrdenados.take(3).lastOrNull() ?: 0.0
+
                     HoraPrecioUi(
                         horaTexto = horaFormateada,
                         horaNumerica = horaInt,
                         precioKwh = precioEnKwh,
-                        esBarata = precioEnKwh <= media
+                        esBarata = precioEnKwh <= media,
+                        // Marcamos como Top 3 si su precio es menor o igual al tercero más barato
+                        esTop3Barata = precioEnKwh <= precioCorteTop3
                     )
                 }
 
