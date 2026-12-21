@@ -19,20 +19,27 @@ class LuzViewModel : ViewModel() {
     var uiState: LuzUiState by mutableStateOf(LuzUiState.Cargando)
         private set // Solo el ViewModel puede modificarlo; la pantalla solo puede leerlo
 
+    // Guardamos qué pestaña está activa por si el usuario pulsa "Reintentar"
+    var viendoHoy: Boolean by mutableStateOf(true)
+        private set
+
     // El bloque init se ejecuta automáticamente al crearse el ViewModel (como @PostConstruct en Spring)
     init {
-        cargarPreciosDeHoy()
+        cargarPrecios(esHoy = true)
     }
 
-    fun cargarPreciosDeHoy() {
+    fun cargarPrecios(esHoy: Boolean = viendoHoy) {
+        viendoHoy = esHoy
         // viewModelScope es un entorno de corrutina que se cancela solo si el ViewModel se destruye
         viewModelScope.launch {
             uiState = LuzUiState.Cargando
             try {
-                // 1. Calculamos la fecha actual dinámicamente (formato YYYY-MM-DD)
-                val hoy = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
-                val inicioDia = "${hoy}T00:00"
-                val finDia = "${hoy}T23:59"
+                // Si esHoy es true usamos hoy; si no, sumamos 1 día con plusDays(1)
+                val fechaObjetivo = if (esHoy) LocalDate.now() else LocalDate.now().plusDays(1)
+                val fechaFormateada = fechaObjetivo.format(DateTimeFormatter.ISO_LOCAL_DATE)
+
+                val inicioDia = "${fechaFormateada}T00:00"
+                val finDia = "${fechaFormateada}T23:59"
 
                 // 2. Llamamos a la API de Red Eléctrica
                 val respuesta = RetrofitClient.apiService.obtenerPreciosLuz(
@@ -44,11 +51,15 @@ class LuzViewModel : ViewModel() {
                 val valoresCrudos = respuesta.included.find { it.id == "1001" }?.attributes?.values ?: emptyList()
 
                 if (valoresCrudos.isEmpty()) {
-                    uiState = LuzUiState.Error("No se encontraron datos del PVPC para hoy.")
+                    val msg = if (esHoy) {
+                        "No se encontraron datos del PVPC para hoy."
+                    } else {
+                        "Los precios de mañana aún no están disponibles. Red Eléctrica suele publicarlos a partir de las 20:15h."
+                    }
+                    uiState = LuzUiState.Error(mensaje = msg, esHoy = esHoy)
                     return@launch
                 }
 
-                // 4. Calculamos la media del día para saber qué horas son baratas
                 val media = valoresCrudos.map { it.precioMwh / 1000.0 }.average()
 
                 // 5. Transformamos los DTOs crudos en nuestros modelos limpios de UI
@@ -67,23 +78,34 @@ class LuzViewModel : ViewModel() {
                     )
                 }
 
-                // 6. Buscamos los datos destacados (hora actual, mínima y máxima)
-                val horaDelReloj = LocalTime.now().hour
-                val actual = listaProcesada.find { it.horaNumerica == horaDelReloj }
+                // Calculamos la "hora actual" si estamos viendo los precios de hoy
+                val actual = if (esHoy) {
+                    val horaDelReloj = LocalTime.now().hour
+                    listaProcesada.find { it.horaNumerica == horaDelReloj }
+                } else {
+                    null
+                }
+
                 val masBarata = listaProcesada.minByOrNull { it.precioKwh }
                 val masCara = listaProcesada.maxByOrNull { it.precioKwh }
 
-                // 7. Actualizamos el estado a Éxito. ¡La pantalla se enterará al instante!
                 uiState = LuzUiState.Exito(
                     listaHoras = listaProcesada,
                     horaActual = actual,
                     horaMasBarata = masBarata,
                     horaMasCara = masCara,
-                    precioMedio = media
+                    precioMedio = media,
+                    esHoy = esHoy
                 )
 
+
             } catch (e: Exception) {
-                uiState = LuzUiState.Error("Error de conexión: ${e.localizedMessage ?: "Desconocido"}")
+                val msg = if (!esHoy) {
+                    "Aún no hay precios publicados para mañana (disponibles a partir de las 20:15h)."
+                } else {
+                    "Error de conexión: ${e.localizedMessage ?: "Desconocido"}"
+                }
+                uiState = LuzUiState.Error(mensaje = msg, esHoy = esHoy)
             }
         }
     }
