@@ -266,11 +266,34 @@ fun FilaHora(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = if (esHoraActual) "${item.horaTexto} (Ahora)" else item.horaTexto,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (esHoraActual) FontWeight.Bold else FontWeight.Normal
-            )
+            // Agrupamos la hora y la posible etiqueta Top 3 en una sub-fila
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = if (esHoraActual) "${item.horaTexto} (Ahora)" else item.horaTexto,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (esHoraActual) FontWeight.Bold else FontWeight.Normal
+                )
+
+                // Si es una de las 3 más baratas, mostramos una insignia discreta y elegante
+                if (item.esTop3Barata) {
+                    Surface(
+                        color = colorBarato.copy(alpha = 0.15f),
+                        shape = MaterialTheme.shapes.small
+                    ) {
+                        Text(
+                            text = "★ Mínimo",
+                            color = colorBarato,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+            }
+
             Text(
                 text = String.format("%.4f €/kWh", item.precioKwh),
                 style = MaterialTheme.typography.bodyLarge,
