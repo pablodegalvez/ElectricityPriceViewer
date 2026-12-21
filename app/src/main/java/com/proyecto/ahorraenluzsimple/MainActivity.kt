@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.proyecto.ahorraenluzsimple.ui.HoraPrecioUi
@@ -37,89 +38,136 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun PantallaLuz(
     modifier: Modifier = Modifier,
-    // viewModel() recupera la instancia que sobrevive a giros de pantalla
     luzViewModel: LuzViewModel = viewModel()
 ) {
-    // Leemos el estado actual. Compose redibujará esta función si cambia
     val estado = luzViewModel.uiState
+    val esHoy = luzViewModel.viendoHoy
 
-    Box(
+    Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(16.dp),
-        contentAlignment = Alignment.Center
+            .padding(16.dp)
     ) {
-        when (estado) {
-            is LuzUiState.Cargando -> {
-                CircularProgressIndicator()
-            }
-            is LuzUiState.Error -> {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = estado.mensaje,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Button(onClick = { luzViewModel.cargarPreciosDeHoy() }) {
-                        Text("Reintentar")
-                    }
+        // --- SELECTOR SUPERIOR: BOTONES HOY / MAÑANA ---
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            // Botón HOY
+            if (esHoy) {
+                Button(
+                    onClick = { },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Hoy")
+                }
+            } else {
+                OutlinedButton(
+                    onClick = { luzViewModel.cargarPrecios(esHoy = true) },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Hoy")
                 }
             }
-            is LuzUiState.Exito -> {
-                ContenidoExito(estado = estado)
+
+            // Botón MAÑANA
+            if (!esHoy) {
+                Button(
+                    onClick = { },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Mañana")
+                }
+            } else {
+                OutlinedButton(
+                    onClick = { luzViewModel.cargarPrecios(esHoy = false) },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Mañana")
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // --- CONTENIDO DINÁMICO SEGÚN EL ESTADO ---
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            when (estado) {
+                is LuzUiState.Cargando -> {
+                    CircularProgressIndicator()
+                }
+                is LuzUiState.Error -> {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = estado.mensaje,
+                            color = MaterialTheme.colorScheme.error,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Button(onClick = { luzViewModel.cargarPrecios(esHoy = esHoy) }) {
+                            Text("Reintentar")
+                        }
+                    }
+                }
+                is LuzUiState.Exito -> {
+                    ContenidoExito(estado = estado, esHoy = esHoy)
+                }
             }
         }
     }
 }
 
 @Composable
-fun ContenidoExito(estado: LuzUiState.Exito) {
-    // Colores personalizados para barato (verde) y caro (rojo)
+fun ContenidoExito(estado: LuzUiState.Exito, esHoy: Boolean) {
     val colorBarato = Color(0xFF2E7D32)
     val colorCaro = Color(0xFFC62828)
 
     Column(modifier = Modifier.fillMaxSize()) {
         Text(
-            text = "Precio de la Luz Hoy",
+            text = if (esHoy) "Precio de la Luz Hoy" else "Precio de la Luz Mañana",
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold
         )
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // 1. Tarjeta principal con la hora actual
-        estado.horaActual?.let { actual ->
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
-                )
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+        // La tarjeta de "Ahora" solo se pinta si estamos viendo HOY
+        if (esHoy) {
+            estado.horaActual?.let { actual ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer
+                    )
                 ) {
-                    Text(
-                        text = "Ahora (${actual.horaTexto})",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Text(
-                        text = String.format("%.4f €/kWh", actual.precioKwh),
-                        style = MaterialTheme.typography.displaySmall,
-                        fontWeight = FontWeight.Bold,
-                        color = if (actual.esBarata) colorBarato else colorCaro
-                    )
-                    Text(
-                        text = if (actual.esBarata) "Tramo económico" else "Tramo elevado",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "Ahora (${actual.horaTexto})",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            text = String.format("%.4f €/kWh", actual.precioKwh),
+                            style = MaterialTheme.typography.displaySmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (actual.esBarata) colorBarato else colorCaro
+                        )
+                        Text(
+                            text = if (actual.esBarata) "Tramo económico" else "Tramo elevado",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
                 }
+                Spacer(modifier = Modifier.height(12.dp))
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // 2. Fila (Row) con dos tarjetas: Mínimo y Máximo del día
+        // Tarjetas de Mínimo y Máximo (se ven tanto Hoy como Mañana)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -129,7 +177,7 @@ fun ContenidoExito(estado: LuzUiState.Exito) {
                     titulo = "Más barata (${min.horaTexto})",
                     precio = min.precioKwh,
                     colorTexto = colorBarato,
-                    modifier = Modifier.weight(1f) // Ocupa la mitad del ancho
+                    modifier = Modifier.weight(1f)
                 )
             }
             estado.horaMasCara?.let { max ->
@@ -137,7 +185,7 @@ fun ContenidoExito(estado: LuzUiState.Exito) {
                     titulo = "Más cara (${max.horaTexto})",
                     precio = max.precioKwh,
                     colorTexto = colorCaro,
-                    modifier = Modifier.weight(1f) // Ocupa la otra mitad
+                    modifier = Modifier.weight(1f)
                 )
             }
         }
@@ -152,15 +200,16 @@ fun ContenidoExito(estado: LuzUiState.Exito) {
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // 3. Lista scrollable con las 24 horas
+        // Lista con las 24 horas
         LazyColumn(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxSize()
         ) {
             items(estado.listaHoras) { itemHora ->
+                val esAhora = esHoy && (itemHora.horaNumerica == estado.horaActual?.horaNumerica)
                 FilaHora(
                     item = itemHora,
-                    esHoraActual = itemHora.horaNumerica == estado.horaActual?.horaNumerica,
+                    esHoraActual = esAhora,
                     colorBarato = colorBarato,
                     colorCaro = colorCaro
                 )

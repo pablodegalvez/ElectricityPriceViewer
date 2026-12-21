@@ -16,7 +16,11 @@ sealed interface LuzUiState {
         val horaActual: HoraPrecioUi?,
         val horaMasBarata: HoraPrecioUi?,
         val horaMasCara: HoraPrecioUi?,
-        val precioMedio: Double
+        val precioMedio: Double,
+        val esHoy: Boolean
     ) : LuzUiState
-    data class Error(val mensaje: String) : LuzUiState
+    data class Error(
+        val mensaje: String,
+        val esHoy: Boolean
+    ) : LuzUiState
 }
