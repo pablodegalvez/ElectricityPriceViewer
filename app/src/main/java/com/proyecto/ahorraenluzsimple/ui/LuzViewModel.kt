@@ -8,6 +8,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.proyecto.ahorraenluzsimple.data.RetrofitClient
 import kotlinx.coroutines.launch
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.OffsetDateTime
@@ -106,10 +108,11 @@ class LuzViewModel : ViewModel() {
 
 
             } catch (e: Exception) {
-                val msg = if (!esHoy) {
-                    "Aún no hay precios publicados para mañana (disponibles a partir de las 20:15h)."
-                } else {
-                    "Error de conexión: ${e.localizedMessage ?: "Desconocido"}"
+                val msg = when {
+                    e is UnknownHostException -> "No tienes conexión a Internet.\nComprueba tu Wi-Fi o datos móviles e inténtalo de nuevo."
+                    e is SocketTimeoutException -> "El servidor de Red Eléctrica tarda demasiado en responder.\nInténtalo en unos segundos."
+                    !esHoy -> "Aún no hay precios publicados para mañana (disponibles a partir de las 20:15h)."
+                    else -> "Ha ocurrido un error inesperado al obtener los precios."
                 }
                 uiState = LuzUiState.Error(mensaje = msg, esHoy = esHoy)
             }
